@@ -1,4 +1,4 @@
-import type { SettlementLike, VerificationStatus } from "@/lib/types";
+import type { SettlementLike } from "@/lib/types";
 import { isOpen, normalizeDate } from "@/lib/dates";
 
 /**

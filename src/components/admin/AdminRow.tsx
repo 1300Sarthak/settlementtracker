@@ -101,7 +101,7 @@ export function AdminRow({
             Verify
           </Button>
           {s.isPublic ? (
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => act(`/api/admin/reject/${s.id}`, { reason: "unpublished by admin" })}>
+            <Button size="sm" variant="outline" disabled={busy} onClick={() => act(`/api/admin/publish/${s.id}`, { makePublic: false })}>
               Unpublish
             </Button>
           ) : (
@@ -109,6 +109,9 @@ export function AdminRow({
               Publish
             </Button>
           )}
+          <Button size="sm" variant="ghost" disabled={busy} onClick={() => act(`/api/admin/reject/${s.id}`, { reason: "rejected by admin" })}>
+            Reject
+          </Button>
           <Button size="sm" variant="ghost" disabled={busy} onClick={() => act(`/api/admin/reverify/${s.id}`)}>
             Re-check
           </Button>

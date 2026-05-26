@@ -48,6 +48,57 @@ export const extractionSchema = z.object({
 
 export type ExtractionResult = z.infer<typeof extractionSchema>;
 
+// Phase-6 extraction schema (v2): adds court, long-form-notice + court-docs URLs,
+// richer source-evidence quotes, and an uncertainties list. Used by the ingestion
+// extraction service (LLM + heuristic fallback).
+const sourceEvidenceV2 = z.object({
+  title: z.string().nullable().optional(),
+  deadline: z.string().nullable().optional(),
+  eligibility: z.string().nullable().optional(),
+  proof_required: z.string().nullable().optional(),
+  payout: z.string().nullable().optional(),
+  claim_form: z.string().nullable().optional(),
+  administrator: z.string().nullable().optional(),
+});
+
+export const extractionSchemaV2 = z.object({
+  title: nullableStr,
+  defendant_company: nullableStr,
+  brands: z.array(z.string()).nullable().default([]),
+  category: nullableStr,
+  administrator: nullableStr,
+  case_name: nullableStr,
+  case_number: nullableStr,
+  court: nullableStr,
+  status: z.enum(["open", "pending", "closed", "paid", "unknown"]).default("unknown"),
+  official_website_url: nullableStr,
+  claim_form_url: nullableStr,
+  long_form_notice_url: nullableStr,
+  court_documents_url: nullableStr,
+  claim_deadline: nullableStr,
+  exclusion_deadline: nullableStr,
+  objection_deadline: nullableStr,
+  final_approval_hearing: nullableStr,
+  claim_period_start: nullableStr,
+  claim_period_end: nullableStr,
+  covered_locations: z.array(z.string()).nullable().default([]),
+  eligibility_summary: nullableStr,
+  eligibility_full_text: nullableStr,
+  proof_required: z.enum(["yes", "no", "optional", "unknown"]).default("unknown"),
+  no_proof_allowed: z.boolean().nullable().default(false),
+  no_proof_limit: nullableStr,
+  payout_estimate_min: z.number().nullable().default(null),
+  payout_estimate_max: z.number().nullable().default(null),
+  payout_notes: nullableStr,
+  payment_methods: z.array(z.string()).nullable().default([]),
+  required_documents: z.array(z.string()).nullable().default([]),
+  source_evidence: sourceEvidenceV2.nullable().optional(),
+  uncertainties: z.array(z.string()).nullable().default([]),
+  confidence_score: z.number().min(0).max(100).default(0),
+});
+
+export type ExtractionResultV2 = z.infer<typeof extractionSchemaV2>;
+
 // ---- API request schemas --------------------------------------------------
 
 export const wizardAnswersSchema = z.object({
