@@ -16,6 +16,8 @@
 import { PrismaClient, type Prisma } from "../src/generated/prisma";
 import { scanSettlement } from "../src/lib/antiScam";
 import { makeSlug } from "../src/lib/slug";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { LOCAL_USER_EMAIL } from "../src/lib/user";
 
 const prisma = new PrismaClient();
@@ -552,8 +554,119 @@ async function main() {
 
   await prisma.companyAlias.createMany({ data: aliases });
 
+  // Load REAL, source-linked candidates from the verified seed file. These are NOT
+  // test data and are NOT auto-published — they import as needs_review (or as the
+  // file states) with isPublic=false. A human verifies + publishes them after
+  // confirming the official source is current (see /admin/review).
+  const verifiedCount = await loadVerifiedSeed();
+
   const count = await prisma.settlement.count();
-  console.log(`Seeded ${count} settlements and ${aliases.length} company aliases.`);
+  console.log(
+    `Seeded ${count} settlements (${settlements.length} test, ${verifiedCount} real candidates) and ${aliases.length} aliases.`
+  );
+}
+
+interface VerifiedSeed {
+  title: string;
+  defendantCompany: string;
+  brands?: string[];
+  category: string;
+  officialWebsiteUrl?: string;
+  claimFormUrl?: string;
+  longFormNoticeUrl?: string;
+  administrator?: string;
+  caseName?: string;
+  caseNumber?: string;
+  court?: string;
+  status?: "open" | "pending" | "closed" | "paid" | "unknown";
+  claimDeadline?: string;
+  claimPeriodStart?: string;
+  claimPeriodEnd?: string;
+  coveredLocations?: string[];
+  eligibilitySummary?: string;
+  proofRequired?: "yes" | "no" | "optional" | "unknown";
+  noProofAllowed?: boolean;
+  payoutNotes?: string;
+  sourceUrls?: string[];
+  sourceEvidence?: Record<string, string>;
+  verificationStatus?: "verified" | "needs_review" | "secondary_only";
+}
+
+async function loadVerifiedSeed(): Promise<number> {
+  const file = path.join(process.cwd(), "data", "settlements.verified.seed.json");
+  let parsed: { settlements?: VerifiedSeed[] };
+  try {
+    parsed = JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    console.log("No verified seed file found — skipping real-data candidates.");
+    return 0;
+  }
+  const items = parsed.settlements ?? [];
+  for (const s of items) {
+    // Integrity guard: a real (non-test) candidate must carry an official source URL.
+    if (!s.officialWebsiteUrl && (s.sourceUrls?.length ?? 0) === 0) {
+      console.warn(`Skipping "${s.title}" — no official source URL.`);
+      continue;
+    }
+    const d = (v?: string) => (v ? new Date(`${v}T00:00:00Z`) : null);
+    const scamFlags = scanSettlement({
+      officialWebsiteUrl: s.officialWebsiteUrl ?? null,
+      claimFormUrl: s.claimFormUrl ?? null,
+      sourceUrls: s.sourceUrls ?? [],
+      eligibilitySummary: s.eligibilitySummary ?? null,
+      eligibilityFullText: null,
+      verificationStatus: "needs_review",
+      sourceConfidenceScore: 60,
+      administrator: s.administrator ?? null,
+    });
+    const created = await prisma.settlement.create({
+      data: {
+        slug: makeSlug(s.title),
+        title: s.title,
+        defendantCompany: s.defendantCompany,
+        category: s.category,
+        brands: s.brands ?? [],
+        officialWebsiteUrl: s.officialWebsiteUrl ?? null,
+        claimFormUrl: s.claimFormUrl ?? null,
+        longFormNoticeUrl: s.longFormNoticeUrl ?? null,
+        administrator: s.administrator ?? null,
+        caseName: s.caseName ?? null,
+        caseNumber: s.caseNumber ?? null,
+        court: s.court ?? null,
+        status: s.status ?? "unknown",
+        claimDeadline: d(s.claimDeadline),
+        claimPeriodStart: d(s.claimPeriodStart),
+        claimPeriodEnd: d(s.claimPeriodEnd),
+        coveredLocations: s.coveredLocations ?? [],
+        eligibilitySummary: s.eligibilitySummary ?? null,
+        proofRequired: s.proofRequired ?? "unknown",
+        noProofAllowed: s.noProofAllowed ?? false,
+        payoutNotes: s.payoutNotes ?? null,
+        sourceUrls: s.sourceUrls ?? [s.officialWebsiteUrl!].filter(Boolean),
+        sourceConfidenceScore: 60,
+        scamFlags,
+        // Real data, but NOT auto-published — admin must verify the official source.
+        verificationStatus: s.verificationStatus ?? "needs_review",
+        isTestData: false,
+        isPublic: false,
+      },
+    });
+
+    // Record the official source for provenance (powers /sources + the review card).
+    if (s.officialWebsiteUrl) {
+      await prisma.settlementSource.create({
+        data: {
+          settlementId: created.id,
+          url: s.officialWebsiteUrl,
+          sourceType: "official_site",
+          isOfficial: true,
+          linkStatus: "unknown",
+          evidenceJson: (s.sourceEvidence ?? {}) as object,
+        },
+      });
+    }
+  }
+  return items.length;
 }
 
 main()

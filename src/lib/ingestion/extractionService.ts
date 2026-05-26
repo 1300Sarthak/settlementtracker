@@ -3,6 +3,18 @@ import { extractionSchemaV2, type ExtractionResultV2 } from "@/lib/schemas";
 import { htmlToText } from "@/lib/extraction";
 import { detectProofRequirement, detectNoProofAllowed, extractNoProofLimit } from "@/lib/proof";
 import { normalizeDate } from "@/lib/dates";
+import { parseAnchors, dedupeAnchors } from "@/lib/ingestion/discovery/anchors";
+
+// htmlToText drops anchor hrefs, but the claim-form / notice URLs matter. Pull the
+// relevant links back out and append them so both the LLM and heuristic can see them.
+function linkAppendix(html: string, url: string): string {
+  const relevant = dedupeAnchors(parseAnchors(html, url)).filter((a) =>
+    /claim|file|notice|settlement|submit/i.test(`${a.text} ${a.href}`)
+  );
+  if (relevant.length === 0) return "";
+  const lines = relevant.slice(0, 15).map((a) => `- ${a.text}: ${a.href}`);
+  return `\n\nLinks found on page:\n${lines.join("\n")}`;
+}
 
 /**
  * Structured extraction (plan Phase 6). Uses Claude when ANTHROPIC_API_KEY is set;
@@ -95,7 +107,8 @@ export async function extractListing(input: {
   html?: string | null;
   settlementName?: string | null;
 }): Promise<ExtractionServiceResult> {
-  const text = (input.text ?? (input.html ? htmlToText(input.html) : "")) || "";
+  let text = (input.text ?? (input.html ? htmlToText(input.html) : "")) || "";
+  if (input.html) text += linkAppendix(input.html, input.url);
   if (!text.trim()) {
     return { ok: false, data: null, confidence: 0, modelName: "none", validationErrors: ["empty source text"], error: "empty source text" };
   }

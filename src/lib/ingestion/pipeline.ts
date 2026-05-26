@@ -116,7 +116,7 @@ export async function ingestFromHtml(
 
   const classification = classifySource({ url, text, settlementName: opts.settlementName });
   const sourceType = opts.sourceTypeOverride ?? classification.sourceType;
-  const extraction = await extractListing({ url, text, settlementName: opts.settlementName });
+  const extraction = await extractListing({ url, text, html, settlementName: opts.settlementName });
   if (!extraction.ok || !extraction.data) {
     return { ok: false, errors: extraction.validationErrors.length ? extraction.validationErrors : ["extraction failed"], warnings: [] };
   }

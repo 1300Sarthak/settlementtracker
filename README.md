@@ -9,6 +9,35 @@ estimates, eligibility rules, and official filing links.
 > claim form says proof of purchase is not required* — not that you may file a claim you
 > don't qualify for. Only file claims you honestly meet the requirements for.
 
+## Real-data integrity
+
+Every **public** listing must be real and backed by an official source. A listing is
+public only when ALL hold (enforced in `lib/ingestion/integrity.ts`, at publish time
+**and** re-asserted in the public query): `verificationStatus = verified`, `isPublic`,
+`!isTestData`, has an `officialWebsiteUrl` + `lastVerifiedAt`, and (if open) a deadline +
+claim form. Demo data ships as hidden **test data** (`isTestData=true`), shown in dev only
+with `NEXT_PUBLIC_SHOW_TEST_DATA=true`. Real candidates live in
+`data/settlements.verified.seed.json`, import as **needs_review** (never auto-published),
+and require a human to confirm the official source is current before publishing.
+
+### Ingestion pipeline (`lib/ingestion/`)
+
+`discover → fetch → classify official source → extract → validate → verify → score →`
+human review → **publish**, plus scheduled re-verification. Modules: `fetchService`
+(safe fetch + snapshot + content hash), `officialSource` (official vs discovery),
+`linkCheck` (HEAD/GET + suspicious-link heuristics), `extractionService` (Phase-6 Claude
+prompt with a deterministic **heuristic fallback** when `ANTHROPIC_API_KEY` is unset),
+`validation` (deterministic Phase-7 rules), `verification` (evidence cross-check →
+verificationStatus), `scoring` (Phase-16 0–100), `jobs` (in-process IngestionJob runner),
+`pipeline` (composition), `reverify` (Phase-15). Discovery adapters: FTC + CFPB link to
+official case pages (auto-ingested for review); Top Class Actions / ClassAction.org /
+Consumer Action are **discovery-only**.
+
+Admin flow: `/admin` (data quality + discovery + JSON import + paste-HTML) → `/admin/review`
+(review queue with evidence, validation, link status; Verify / Publish / Reject / Re-check).
+The **paste-HTML extractor** is the most reliable path — paste an official page's URL + HTML
+and it runs the full extract→validate→verify→persist pipeline (no live crawl needed).
+
 ## Stack
 
 - **Next.js 16** (App Router) + **TypeScript** + **Tailwind v4** — single full-stack app

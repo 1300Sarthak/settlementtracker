@@ -1,0 +1,34 @@
+{
+  "_comment": "REAL, SOURCE-LINKED settlement candidates. These are NOT auto-published. Every entry carries an official source URL and is imported with verificationStatus 'needs_review' (or as stated) and isPublic=false, so a human must confirm the details against the official source (and confirm the listing is still current) before publishing. Add more entries here, or use the admin discovery / paste-HTML pipeline. Do NOT mark an entry verified/public unless its official source confirms every field. Currency must be re-checked — details below reflect public reporting at authoring time and may have changed.",
+  "settlements": [
+    {
+      "title": "Consumer Indirect Beef Antitrust Settlement (Tyson, Cargill)",
+      "defendantCompany": "Tyson Foods, Inc.; Cargill, Inc.",
+      "brands": [],
+      "category": "Food/Product Labeling",
+      "officialWebsiteUrl": "https://www.overchargedforbeef.com",
+      "claimFormUrl": "https://www.overchargedforbeef.com",
+      "administrator": "Consumer Indirect Beef Litigation Settlement Administrator",
+      "caseName": "In re Cattle and Beef Antitrust Litigation (Consumer Indirect Purchaser)",
+      "caseNumber": "0:20-cv-01319 (D. Minn.)",
+      "court": "U.S. District Court, District of Minnesota",
+      "status": "open",
+      "claimDeadline": "2026-06-30",
+      "claimPeriodStart": "2015-01-01",
+      "claimPeriodEnd": "2024-12-31",
+      "coveredLocations": ["AZ", "CA", "FL", "IL", "MA", "MI", "MN", "NY", "Other listed states"],
+      "eligibilitySummary": "Consumers in covered states who indirectly purchased certain beef products during the class period. Confirm covered states and dates on the official site before filing.",
+      "proofRequired": "unknown",
+      "noProofAllowed": false,
+      "payoutNotes": "Total settlement reported at $87.5M; per-claimant payout depends on valid claims. Confirm on the official site.",
+      "sourceUrls": ["https://www.overchargedforbeef.com"],
+      "sourceEvidence": {
+        "deadline": "Reported claim deadline June 30, 2026 (confirm on overchargedforbeef.com).",
+        "eligibility": "Indirect beef purchasers in listed states during the class period.",
+        "proof_required": "Not confirmed from official source — left 'unknown' pending verification.",
+        "payout": "$87.5M total reported across multiple public sources."
+      },
+      "verificationStatus": "needs_review"
+    }
+  ]
+}

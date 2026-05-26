@@ -1,30 +1,26 @@
 /**
- * Re-verification / closing pass (plan Phase 4 steps 11-12). Marks open settlements
- * whose claim deadline has passed as `closed`. In a fuller build this would also
- * re-fetch and re-extract official pages on a schedule; for the MVP it does the
- * deterministic part: closing elapsed settlements. Run: `npm run reverify`.
+ * Re-verification pass (plan Phase 15). Re-checks links, deadlines, and official-
+ * source content for public/open listings that are due, flipping anything that
+ * looks off to needs_review (and pulling it from public view). Run: `npm run reverify`
+ * (cron-friendly). Network-dependent; safe to run repeatedly.
  */
-import { PrismaClient } from "../src/generated/prisma";
-import { effectiveStatus } from "../src/lib/dates";
-import { toView } from "../src/lib/settlements";
-
-const prisma = new PrismaClient();
+import { reverifyDue } from "../src/lib/ingestion/reverify";
+import { prisma } from "../src/lib/db";
 
 async function main() {
-  const now = new Date();
-  const open = await prisma.settlement.findMany({
-    where: { status: { in: ["open", "pending", "unknown"] } },
-  });
-
-  let closed = 0;
-  for (const s of open) {
-    if (effectiveStatus(toView(s), now) === "closed") {
-      await prisma.settlement.update({ where: { id: s.id }, data: { status: "closed" } });
-      closed++;
-      console.log(`[closed] ${s.title} (deadline ${s.claimDeadline?.toISOString().slice(0, 10)})`);
+  const results = await reverifyDue(new Date());
+  if (results.length === 0) {
+    console.log("Re-verify: no listings due.");
+    return;
+  }
+  let changed = 0;
+  for (const r of results) {
+    if (r.changes.length > 0) {
+      changed++;
+      console.log(`[${r.verificationStatus}] ${r.settlementId}: ${r.changes.join("; ")}`);
     }
   }
-  console.log(`Re-verify complete. Closed ${closed} settlement(s) with elapsed deadlines.`);
+  console.log(`Re-verify complete. Checked ${results.length}, changed ${changed}.`);
 }
 
 main()

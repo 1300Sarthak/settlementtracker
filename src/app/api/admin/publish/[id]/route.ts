@@ -23,7 +23,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     return NextResponse.json({ id, isPublic: false });
   }
 
-  const eligibility = checkPublicEligibility(toView(settlement));
+  // Check eligibility against the POST-publish state (isPublic will become true),
+  // so the gate validates everything except the flag this action sets.
+  const eligibility = checkPublicEligibility({ ...toView(settlement), isPublic: true });
   if (!eligibility.ok) {
     return NextResponse.json(
       { error: `Cannot publish: ${eligibility.reasons.join(", ")}`, reasons: eligibility.reasons },
