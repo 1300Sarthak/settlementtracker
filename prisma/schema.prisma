@@ -1,0 +1,186 @@
+// SettlementFinder data model. See plan: full Phase 3 model implemented up front so
+// real auth / extra source types drop in later without migrations.
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum SettlementStatus {
+  open
+  pending
+  closed
+  paid
+  unknown
+}
+
+// Whether the OFFICIAL source requires proof of purchase to file.
+// `optional` = a no-proof path exists (often capped). `unknown` = source did not state it.
+enum ProofRequired {
+  yes
+  no
+  optional
+  unknown
+}
+
+enum EvidenceSourceType {
+  upload // reserved (file uploads deferred in MVP)
+  gmail // reserved (Gmail connect deferred in MVP)
+  csv
+  manual
+}
+
+// User's relationship to a settlement; doubles as the Claim Tracker state.
+enum UserStatus {
+  saved
+  filed
+  pending
+  paid
+  missed
+  not_eligible
+  ignored
+}
+
+model Settlement {
+  id                   String           @id @default(cuid())
+  title                String
+  defendantCompany     String
+  brands               String[]
+  category             String
+  officialWebsiteUrl   String?
+  claimFormUrl         String?
+  administrator        String?
+  court                String?
+  caseName             String?
+  caseNumber           String?
+  status               SettlementStatus @default(unknown)
+  claimDeadline        DateTime?
+  exclusionDeadline    DateTime?
+  objectionDeadline    DateTime?
+  finalApprovalHearing DateTime?
+  payoutEstimateMin    Decimal?
+  payoutEstimateMax    Decimal?
+  payoutNotes          String?
+  proofRequired        ProofRequired    @default(unknown)
+  noProofAllowed       Boolean          @default(false)
+  noProofLimit         String?
+  eligibilitySummary   String?
+  eligibilityFullText  String?
+  claimPeriodStart     DateTime?
+  claimPeriodEnd       DateTime?
+  coveredLocations     String[] // e.g. ["Nationwide"] or ["CA","NY"]
+  requiredDocuments    String[]
+  paymentMethods       String[]
+  sourceUrls           String[]
+  sourceConfidenceScore Int             @default(0) // 0-100
+  verified             Boolean          @default(false) // confirmed against an official/admin/gov source
+  published            Boolean          @default(false) // admin-approved; visible in public lists
+  scamFlags            String[] // anti-scam flags, see lib/antiScam.ts
+  lastVerifiedAt       DateTime?
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+
+  matches   EligibilityMatch[]
+  reminders Reminder[]
+  snapshots SourceSnapshot[]
+
+  @@index([status])
+  @@index([proofRequired])
+  @@index([claimDeadline])
+  @@index([category])
+}
+
+model CompanyAlias {
+  id            String   @id @default(cuid())
+  companyName   String // canonical defendant company name
+  alias         String // a brand/subsidiary/alternate name that maps to companyName
+  parentCompany String?
+  brandNames    String[]
+  createdAt     DateTime @default(now())
+
+  @@index([alias])
+}
+
+model User {
+  id              String   @id @default(cuid())
+  email           String?  @unique
+  privacySettings Json?
+  createdAt       DateTime @default(now())
+
+  evidence  UserEvidence[]
+  matches   EligibilityMatch[]
+  reminders Reminder[]
+}
+
+// Structured, redacted purchase/usage evidence. No raw files stored in MVP.
+model UserEvidence {
+  id              String             @id @default(cuid())
+  userId          String
+  sourceType      EvidenceSourceType
+  merchant        String?
+  brand           String?
+  product         String?
+  transactionDate DateTime?
+  amount          Decimal?
+  evidenceType    String? // receipt | email | bank statement | account record | order history | ...
+  fileRef         String? // reference only; never a sensitive blob
+  extractedText   String?
+  confidenceScore Int                @default(0)
+  createdAt       DateTime           @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model EligibilityMatch {
+  id                  String     @id @default(cuid())
+  userId              String
+  settlementId        String
+  matchScore          Int        @default(0) // 0-100
+  matchReasons        Json? // string[] of human-readable reasons
+  missingRequirements Json? // string[] of what's missing for eligibility
+  proofStatus         String? // sufficient | insufficient | not_required | unknown
+  userStatus          UserStatus @default(saved)
+  notes               String?
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  settlement Settlement @relation(fields: [settlementId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, settlementId])
+  @@index([userId])
+}
+
+model Reminder {
+  id           String    @id @default(cuid())
+  userId       String
+  settlementId String
+  reminderDate DateTime
+  channel      String    @default("in_app")
+  sentAt       DateTime?
+  createdAt    DateTime  @default(now())
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  settlement Settlement @relation(fields: [settlementId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([reminderDate])
+}
+
+// Raw source text captured at import/extraction time, for auditability.
+model SourceSnapshot {
+  id           String   @id @default(cuid())
+  settlementId String?
+  url          String
+  rawText      String
+  fetchedAt    DateTime @default(now())
+
+  settlement Settlement? @relation(fields: [settlementId], references: [id], onDelete: SetNull)
+}

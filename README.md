@@ -1,36 +1,111 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# SettlementFinder
 
-## Getting Started
+Find legitimate class-action, consumer, attorney-general, and government refund
+settlements you may qualify for — with deadlines, proof requirements, payout
+estimates, eligibility rules, and official filing links.
 
-First, run the development server:
+> **Ethics first.** SettlementFinder never encourages false claims, never fabricates
+> eligibility, and never auto-submits anything. "No proof required" means *the official
+> claim form says proof of purchase is not required* — not that you may file a claim you
+> don't qualify for. Only file claims you honestly meet the requirements for.
+
+## Stack
+
+- **Next.js 16** (App Router) + **TypeScript** + **Tailwind v4** — single full-stack app
+- **PostgreSQL** + **Prisma 6**
+- **Zod** validation, shared between API routes and the LLM extractor
+- **Anthropic SDK** for the admin paste-HTML extractor (optional; app runs without it)
+- **Vitest** for the logic layer
+
+## Setup
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+# 1. Postgres (macOS / Homebrew shown)
+brew services start postgresql@14
+createdb settlementfinder
+
+# 2. Env — copy the example and set your DB user (often your macOS username)
+cp .env.example .env
+#   DATABASE_URL="postgresql://<you>@localhost:5432/settlementfinder?schema=public"
+#   ANTHROPIC_API_KEY=""   # only needed for the admin extractor
+
+# 3. Install, migrate, seed
+npm install
+npm run db:migrate      # applies prisma/migrations
+npm run db:seed         # loads labeled development settlements + aliases
+
+# 4. Run
+npm run dev             # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Scripts
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Command | What it does |
+|---|---|
+| `npm run dev` | Start the app |
+| `npm run test` | Run the Vitest logic suite |
+| `npm run db:migrate` | Apply Prisma migrations |
+| `npm run db:seed` | Load development seed data (clearly labeled, source-linked) |
+| `npm run db:studio` | Browse the DB in Prisma Studio |
+| `npm run reminders` | Dispatch due reminders (logs + stamps `sentAt`) |
+| `npm run reverify` | Close settlements whose deadline has passed |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Pages
 
-## Learn More
+- `/` — search + quick filters + closing-soon
+- `/settlements` — full listing with filters & sort
+- `/settlements/no-proof` — only settlements where the official source says proof isn't required
+- `/settlements/deadlines` — open claims by soonest deadline
+- `/settlements/[id]` — full detail, filing checklist, risk/legal block, eligibility wizard
+- `/match` — add purchases / import a CSV → match to open settlements
+- `/tracker` — saved/filed/tracked claims + reminders
+- `/admin` — data-quality dashboard, JSON import, paste-HTML extractor, publish/verify
+- `/privacy` — privacy commitments + delete-all-my-data
 
-To learn more about Next.js, take a look at the following resources:
+## API
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Route | Purpose |
+|---|---|
+| `GET /api/settlements` | List with `q`, `open`, `proof`, `deadline`, `category`, `location`, `sort` |
+| `GET /api/settlements/[id]` | One settlement |
+| `POST /api/eligibility/score` | Score wizard answers (no DB write) |
+| `GET/POST/DELETE /api/tracker` | Manage tracked claims |
+| `GET/POST /api/reminders` | List / schedule reminders |
+| `GET/POST/DELETE /api/evidence` | Manual purchase evidence |
+| `POST /api/evidence/import-csv` | Import a redacted CSV |
+| `POST /api/match/run` | Match your evidence to open settlements |
+| `POST /api/admin/import` | Bulk import (creates unverified drafts) |
+| `POST /api/admin/extract` | LLM extraction from pasted HTML |
+| `PATCH /api/admin/settlements/[id]` | Publish / verify |
+| `DELETE /api/me/data` | Erase all personal data |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Architecture notes
 
-## Deploy on Vercel
+- **Pure logic** lives in `src/lib/*` and is unit-tested independently of the DB:
+  `eligibility` (scoring), `matching` (evidence→settlement), `ranking`, `dates`,
+  `proof` (legally-sensitive proof/no-proof detection), `antiScam`, `redact`, `csv`,
+  `dedupe`, `reminders`, `extraction`.
+- **Auth is a single implicit local user** (`src/lib/user.ts`). Every per-user route
+  already scopes by `userId`, so adding NextAuth/Clerk later means changing only that
+  resolver — no schema changes.
+- **Settlement data is gated** by `verified` (confirmed against an official source) and
+  `published` (visible in public lists). Imports and extractions are never auto-published.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Data sources & verification
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Discovery may use reputable class-action databases, but **all displayed claim data must be
+verified against official settlement / administrator / government sources** before
+`verified: true`. The admin extractor cross-checks proof determinations and flags
+low-confidence or contradictory results for manual review (see `src/lib/proof.ts` and
+`src/lib/extraction.ts`). Anti-scam heuristics live in `src/lib/antiScam.ts`.
+
+## Deliberately deferred (MVP scope)
+
+Live web crawler, background queue, S3/encrypted file storage, receipt OCR, Gmail
+connect, hosted auth, and email sending. Hooks/fields exist where these plug in.
+
+## Disclaimer
+
+SettlementFinder organizes public settlement information and is **not a law firm and does
+not provide legal advice**. Seed data under `prisma/seed.ts` is illustrative development
+data, not authoritative claim data.
