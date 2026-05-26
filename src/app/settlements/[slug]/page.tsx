@@ -1,11 +1,11 @@
 import { notFound } from "next/navigation";
-import { getSettlement } from "@/lib/settlements";
+import { getSettlementBySlug } from "@/lib/settlements";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   DeadlineBadge,
   ProofBadge,
   PayoutBadge,
-  VerifiedSourceLabel,
+  VerificationBadge,
   ConfidenceBadge,
   ScamFlags,
 } from "@/components/badges";
@@ -41,13 +41,34 @@ function Link2({ href }: { href: string | null }) {
   );
 }
 
+// Phase 13: proof-specific public copy. Only states "no proof" when the official
+// source supports it; "unknown" tells the user to check the official form.
+function ProofNote({ proofRequired }: { proofRequired: string }) {
+  if (proofRequired === "no" || proofRequired === "optional") {
+    return (
+      <p className="rounded-md border border-success-bg bg-success-bg/40 p-3 text-sm text-foreground/90">
+        Proof upload does not appear to be required based on the official source, but you must still
+        truthfully certify that you qualify.
+      </p>
+    );
+  }
+  if (proofRequired === "unknown") {
+    return (
+      <p className="rounded-md border border-warning-bg bg-warning-bg/40 p-3 text-sm text-foreground/90">
+        Proof requirement is unclear. Review the official claim form before filing.
+      </p>
+    );
+  }
+  return null;
+}
+
 export default async function SettlementDetailPage({
   params,
 }: {
-  params: Promise<{ id: string }>;
+  params: Promise<{ slug: string }>;
 }) {
-  const { id } = await params;
-  const s = await getSettlement(id);
+  const { slug } = await params;
+  const s = await getSettlementBySlug(slug);
   if (!s) notFound();
 
   const dateRange =
@@ -68,9 +89,17 @@ export default async function SettlementDetailPage({
           <DeadlineBadge deadline={s.claimDeadline} />
           <ProofBadge proofRequired={s.proofRequired} />
           <PayoutBadge min={s.payoutEstimateMin} max={s.payoutEstimateMax} />
-          <VerifiedSourceLabel verified={s.verified} />
+          <VerificationBadge
+            verificationStatus={s.verificationStatus}
+            status={s.status}
+            claimDeadline={s.claimDeadline}
+            isTestData={s.isTestData}
+          />
           <ConfidenceBadge score={s.sourceConfidenceScore} />
         </div>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Last verified {formatDate(s.lastVerifiedAt)}
+        </p>
       </div>
 
       <ScamFlags flags={s.scamFlags} />
@@ -84,8 +113,9 @@ export default async function SettlementDetailPage({
           <CardHeader>
             <CardTitle className="text-base">Summary</CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-3">
             <p className="text-sm text-foreground/90">{s.eligibilitySummary}</p>
+            <ProofNote proofRequired={s.proofRequired} />
           </CardContent>
         </Card>
       )}
@@ -100,6 +130,8 @@ export default async function SettlementDetailPage({
             <dl className="space-y-3">
               <Fact label="Official settlement website" value={<Link2 href={s.officialWebsiteUrl} />} />
               <Fact label="Official claim form" value={<Link2 href={s.claimFormUrl} />} />
+              <Fact label="Long-form notice" value={<Link2 href={s.longFormNoticeUrl} />} />
+              <Fact label="Court documents" value={<Link2 href={s.courtDocumentsUrl} />} />
               <Fact label="Administrator" value={s.administrator} />
               <Fact label="Court" value={s.court} />
               <Fact label="Case name" value={s.caseName} />

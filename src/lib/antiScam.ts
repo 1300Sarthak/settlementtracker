@@ -87,7 +87,7 @@ export function scanSettlement(
     | "claimFormUrl"
     | "sourceUrls"
     | "eligibilitySummary"
-    | "verified"
+    | "verificationStatus"
     | "sourceConfidenceScore"
     | "administrator"
   > & { eligibilityFullText?: string | null }
@@ -122,7 +122,7 @@ export function scanSettlement(
     flags.add("possible_scam");
     flags.add("do_not_use");
   }
-  if (!settlement.verified || (settlement.sourceConfidenceScore ?? 0) < 50) {
+  if (settlement.verificationStatus !== "verified" || (settlement.sourceConfidenceScore ?? 0) < 50) {
     flags.add("needs_manual_review");
   }
 

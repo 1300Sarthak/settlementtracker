@@ -1,8 +1,9 @@
 import { prisma } from "@/lib/db";
 import { rankSettlements, type SortMode } from "@/lib/ranking";
 import { isOpen, daysUntil } from "@/lib/dates";
+import { isPubliclyVisible } from "@/lib/ingestion/integrity";
 import type { Settlement } from "@/generated/prisma";
-import type { SettlementLike } from "@/lib/types";
+import type { SettlementLike, VerificationStatus } from "@/lib/types";
 
 /**
  * Plain, serializable view of a Settlement (Decimals -> numbers). Safe to pass
@@ -11,11 +12,14 @@ import type { SettlementLike } from "@/lib/types";
  */
 export interface SettlementView extends SettlementLike {
   id: string;
+  slug: string;
   exclusionDeadline: string | null;
   objectionDeadline: string | null;
   finalApprovalHearing: string | null;
   claimFormUrl: string | null;
   officialWebsiteUrl: string | null;
+  longFormNoticeUrl: string | null;
+  courtDocumentsUrl: string | null;
   administrator: string | null;
   court: string | null;
   caseName: string | null;
@@ -26,13 +30,20 @@ export interface SettlementView extends SettlementLike {
   requiredDocuments: string[];
   paymentMethods: string[];
   scamFlags: string[];
-  published: boolean;
+  verificationStatus: VerificationStatus;
+  isPublic: boolean;
+  isTestData: boolean;
+  rejectionReason: string | null;
+  verificationNotes: string | null;
   // Override SettlementLike's loose date types with ISO strings for serialization.
   claimDeadline: string | null;
   claimPeriodStart: string | null;
   claimPeriodEnd: string | null;
   createdAt: string;
   lastVerifiedAt: string | null;
+  lastScrapedAt: string | null;
+  publishedAt: string | null;
+  nextReverifyAt: string | null;
 }
 
 const iso = (d: Date | null | undefined): string | null => (d ? d.toISOString() : null);
@@ -42,12 +53,15 @@ const num = (d: { toString(): string } | null | undefined): number | null =>
 export function toView(s: Settlement): SettlementView {
   return {
     id: s.id,
+    slug: s.slug,
     title: s.title,
     defendantCompany: s.defendantCompany,
     brands: s.brands,
     category: s.category,
     officialWebsiteUrl: s.officialWebsiteUrl,
     claimFormUrl: s.claimFormUrl,
+    longFormNoticeUrl: s.longFormNoticeUrl,
+    courtDocumentsUrl: s.courtDocumentsUrl,
     administrator: s.administrator,
     court: s.court,
     caseName: s.caseName,
@@ -72,10 +86,16 @@ export function toView(s: Settlement): SettlementView {
     paymentMethods: s.paymentMethods,
     sourceUrls: s.sourceUrls,
     sourceConfidenceScore: s.sourceConfidenceScore,
-    verified: s.verified,
-    published: s.published,
+    verificationStatus: s.verificationStatus,
+    isPublic: s.isPublic,
+    isTestData: s.isTestData,
+    rejectionReason: s.rejectionReason,
+    verificationNotes: s.verificationNotes,
     scamFlags: s.scamFlags,
     lastVerifiedAt: iso(s.lastVerifiedAt),
+    lastScrapedAt: iso(s.lastScrapedAt),
+    publishedAt: iso(s.publishedAt),
+    nextReverifyAt: iso(s.nextReverifyAt),
     createdAt: s.createdAt.toISOString(),
   };
 }
@@ -88,8 +108,19 @@ export interface SettlementFilters {
   category?: string;
   location?: "nationwide" | "state";
   sort?: SortMode;
-  /** include unpublished rows (admin only). */
-  includeUnpublished?: boolean;
+}
+
+export interface QueryOptions {
+  /** Admin preview returns ALL rows regardless of public eligibility. */
+  adminPreview?: boolean;
+}
+
+/** Show test data only in dev when explicitly enabled. Never in production. */
+function showTestData(): boolean {
+  return (
+    process.env.NODE_ENV !== "production" &&
+    process.env.NEXT_PUBLIC_SHOW_TEST_DATA === "true"
+  );
 }
 
 function isNationwide(s: SettlementView): boolean {
@@ -110,14 +141,20 @@ function matchesSearch(s: SettlementView, q: string): boolean {
 /** Query, filter, and rank settlements. In-memory filtering is fine at MVP scale;
  *  push hot filters to SQL when the table grows. */
 export async function querySettlements(
-  filters: SettlementFilters = {}
+  filters: SettlementFilters = {},
+  opts: QueryOptions = {}
 ): Promise<SettlementView[]> {
-  const rows = await prisma.settlement.findMany({
-    where: filters.includeUnpublished ? {} : { published: true },
-    orderBy: { createdAt: "desc" },
-  });
+  const rows = await prisma.settlement.findMany({ orderBy: { createdAt: "desc" } });
   let views = rows.map(toView);
   const now = new Date();
+
+  // Public path: re-assert the data-integrity rules so unverified / non-public /
+  // test rows can never leak into a public list (plan Phase 19). Test data is
+  // surfaced only in dev with NEXT_PUBLIC_SHOW_TEST_DATA=true.
+  if (!opts.adminPreview) {
+    const allowTest = showTestData();
+    views = views.filter((s) => isPubliclyVisible(s) || (allowTest && s.isTestData));
+  }
 
   if (filters.q) views = views.filter((s) => matchesSearch(s, filters.q!));
   if (filters.openOnly) views = views.filter((s) => isOpen(s, now));
@@ -175,13 +212,13 @@ export async function getSettlement(id: string): Promise<SettlementView | null> 
   return row ? toView(row) : null;
 }
 
-/** Distinct categories for filter UIs. */
+export async function getSettlementBySlug(slug: string): Promise<SettlementView | null> {
+  const row = await prisma.settlement.findUnique({ where: { slug } });
+  return row ? toView(row) : null;
+}
+
+/** Distinct categories among publicly-visible settlements (for filter UIs). */
 export async function getCategories(): Promise<string[]> {
-  const rows = await prisma.settlement.findMany({
-    where: { published: true },
-    select: { category: true },
-    distinct: ["category"],
-    orderBy: { category: "asc" },
-  });
-  return rows.map((r) => r.category);
+  const views = await querySettlements();
+  return [...new Set(views.map((v) => v.category))].sort();
 }

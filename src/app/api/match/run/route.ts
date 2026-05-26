@@ -44,6 +44,7 @@ export async function POST() {
   return NextResponse.json({
     matches: results.map((m) => ({
       settlementId: m.settlementId,
+      slug: m.settlement.slug ?? "",
       title: m.settlement.title,
       defendant: m.settlement.defendantCompany,
       category: m.settlement.category,

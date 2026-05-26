@@ -28,8 +28,8 @@ export default async function AdminPage() {
   );
   const dupIdx = new Set(dupPairs.flat());
 
-  const published = views.filter((v) => v.published).length;
-  const verified = views.filter((v) => v.verified).length;
+  const published = views.filter((v) => v.isPublic).length;
+  const verified = views.filter((v) => v.verificationStatus === "verified").length;
 
   return (
     <div className="flex flex-col gap-6">
@@ -65,13 +65,15 @@ export default async function AdminPage() {
                 key={s.id}
                 s={{
                   id: s.id,
+                  slug: s.slug,
                   title: s.title,
                   administrator: s.administrator,
                   sourceUrls: s.sourceUrls,
                   lastVerifiedAt: s.lastVerifiedAt,
                   sourceConfidenceScore: s.sourceConfidenceScore ?? 0,
-                  verified: !!s.verified,
-                  published: s.published,
+                  verificationStatus: s.verificationStatus,
+                  isPublic: s.isPublic,
+                  isTestData: s.isTestData,
                   scamFlags: s.scamFlags,
                   missingFields: missingFields(s),
                   duplicate: dupIdx.has(i),

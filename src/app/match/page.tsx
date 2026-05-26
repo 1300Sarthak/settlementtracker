@@ -19,6 +19,7 @@ interface Evidence {
 }
 interface Match {
   settlementId: string;
+  slug: string;
   title: string;
   defendant: string;
   category: string;
@@ -216,7 +217,7 @@ export default function MatchPage() {
               <Card key={m.settlementId}>
                 <CardContent className="flex flex-col gap-2 p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <Link href={`/settlements/${m.settlementId}`} className="font-medium hover:underline">
+                    <Link href={`/settlements/${m.slug}`} className="font-medium hover:underline">
                       {m.title}
                     </Link>
                     <div className="flex items-center gap-2">
@@ -238,7 +239,7 @@ export default function MatchPage() {
                     <Button size="sm" variant="outline" onClick={() => saveMatch(m)}>
                       Save to tracker
                     </Button>
-                    <Link href={`/settlements/${m.settlementId}#eligibility`} className="text-sm text-primary hover:underline self-center">
+                    <Link href={`/settlements/${m.slug}#eligibility`} className="text-sm text-primary hover:underline self-center">
                       Check eligibility
                     </Link>
                   </div>

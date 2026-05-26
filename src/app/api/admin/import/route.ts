@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { importRequestSchema } from "@/lib/schemas";
 import { scanSettlement } from "@/lib/antiScam";
 import { normalizeDate } from "@/lib/dates";
+import { makeSlug } from "@/lib/slug";
 
 export const dynamic = "force-dynamic";
 
@@ -25,13 +26,14 @@ export async function POST(req: Request) {
       sourceUrls,
       eligibilitySummary: s.eligibilitySummary ?? null,
       eligibilityFullText: s.eligibilityFullText ?? null,
-      verified: false,
+      verificationStatus: "needs_review",
       sourceConfidenceScore: s.sourceConfidenceScore ?? 0,
       administrator: s.administrator ?? null,
     });
 
     await prisma.settlement.create({
       data: {
+        slug: makeSlug(s.title),
         title: s.title,
         defendantCompany: s.defendantCompany,
         category: s.category,
@@ -63,8 +65,9 @@ export async function POST(req: Request) {
         sourceUrls,
         sourceConfidenceScore: s.sourceConfidenceScore ?? 0,
         scamFlags,
-        verified: false,
-        published: false,
+        verificationStatus: "needs_review",
+        isPublic: false,
+        isTestData: false,
       },
     });
     created++;

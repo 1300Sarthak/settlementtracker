@@ -15,11 +15,12 @@
  */
 import { PrismaClient, type Prisma } from "../src/generated/prisma";
 import { scanSettlement } from "../src/lib/antiScam";
+import { makeSlug } from "../src/lib/slug";
 import { LOCAL_USER_EMAIL } from "../src/lib/user";
 
 const prisma = new PrismaClient();
 
-type SeedSettlement = Omit<Prisma.SettlementCreateInput, "scamFlags"> & {
+type SeedSettlement = Omit<Prisma.SettlementCreateInput, "scamFlags" | "slug"> & {
   eligibilityFullText?: string | null;
 };
 
@@ -53,8 +54,6 @@ const settlements: SeedSettlement[] = [
     paymentMethods: ["Check", "Electronic payment"],
     sourceUrls: ["https://www.acmewidgetsettlement.com", "https://cases.kroll.com/acme"],
     sourceConfidenceScore: 90,
-    verified: true,
-    published: true,
     lastVerifiedAt: d("2026-05-20"),
   },
   {
@@ -87,8 +86,6 @@ const settlements: SeedSettlement[] = [
       "https://www.epiqglobal.com/en-us/colgate",
     ],
     sourceConfidenceScore: 95,
-    verified: true,
-    published: true,
     lastVerifiedAt: d("2026-05-22"),
   },
   {
@@ -119,8 +116,6 @@ const settlements: SeedSettlement[] = [
     paymentMethods: ["Electronic payment"],
     sourceUrls: ["https://www.streamcosettlement.com", "https://www.jndla.com/cases/streamco"],
     sourceConfidenceScore: 82,
-    verified: true,
-    published: true,
     lastVerifiedAt: d("2026-05-18"),
   },
   {
@@ -148,8 +143,6 @@ const settlements: SeedSettlement[] = [
     paymentMethods: ["Account credit", "Check"],
     sourceUrls: ["https://www.oldbankoverdraftsettlement.com", "https://www.simpluris.com/oldbank"],
     sourceConfidenceScore: 70,
-    verified: true,
-    published: true,
     lastVerifiedAt: d("2024-12-01"),
   },
   {
@@ -173,8 +166,6 @@ const settlements: SeedSettlement[] = [
     paymentMethods: [],
     sourceUrls: ["https://www.techprivacydatabreach.com"],
     sourceConfidenceScore: 40,
-    verified: false, // exercises the admin review queue
-    published: false,
   },
   {
     title: "GlobalFoods Mislabeling Settlement",
@@ -207,8 +198,6 @@ const settlements: SeedSettlement[] = [
       "https://www.angeiongroup.com/globalfoods",
     ],
     sourceConfidenceScore: 85,
-    verified: true,
-    published: true,
     lastVerifiedAt: d("2026-05-21"),
   },
   {
@@ -238,8 +227,6 @@ const settlements: SeedSettlement[] = [
     paymentMethods: ["Check", "Digital payment"],
     sourceUrls: ["https://www.calteltbipasettlement.com", "https://www.cptgroup.com/caltel"],
     sourceConfidenceScore: 88,
-    verified: true,
-    published: true,
     lastVerifiedAt: d("2026-05-19"),
   },
   {
@@ -269,8 +256,6 @@ const settlements: SeedSettlement[] = [
     paymentMethods: ["Check"],
     sourceUrls: ["https://www.megaretailpricingsettlement.com"], // single source -> flagged
     sourceConfidenceScore: 58,
-    verified: false,
-    published: true,
     lastVerifiedAt: d("2026-05-14"),
   },
   {
@@ -299,8 +284,6 @@ const settlements: SeedSettlement[] = [
     paymentMethods: ["Check", "Digital payment"],
     sourceUrls: ["https://www.connecteltcpasettlement.com", "https://www.epiqglobal.com/en-us/connectel"],
     sourceConfidenceScore: 86,
-    verified: true,
-    published: true,
     lastVerifiedAt: d("2026-05-17"),
   },
   {
@@ -330,8 +313,6 @@ const settlements: SeedSettlement[] = [
     paymentMethods: ["Check"],
     sourceUrls: ["https://www.buildrightwagesettlement.com", "https://www.cptgroup.com/buildright"],
     sourceConfidenceScore: 84,
-    verified: true,
-    published: true,
     lastVerifiedAt: d("2026-05-16"),
   },
   {
@@ -361,8 +342,6 @@ const settlements: SeedSettlement[] = [
     paymentMethods: ["Check"],
     sourceUrls: ["https://www.harborviewdepositsettlement.com", "https://www.simpluris.com/harborview"],
     sourceConfidenceScore: 76,
-    verified: true,
-    published: true,
     lastVerifiedAt: d("2026-05-15"),
   },
   {
@@ -390,8 +369,6 @@ const settlements: SeedSettlement[] = [
     paymentMethods: ["Check", "Policy credit"],
     sourceUrls: ["https://www.sureguardrefundsettlement.com", "https://www.angeiongroup.com/sureguard"],
     sourceConfidenceScore: 80,
-    verified: true,
-    published: true,
     lastVerifiedAt: d("2026-05-13"),
   },
   {
@@ -421,8 +398,6 @@ const settlements: SeedSettlement[] = [
     paymentMethods: ["Digital payment", "Travel credit"],
     sourceUrls: ["https://www.skyawaybaggagesettlement.com", "https://www.jndla.com/cases/skyaway"],
     sourceConfidenceScore: 83,
-    verified: true,
-    published: true,
     lastVerifiedAt: d("2026-05-12"),
   },
   {
@@ -450,8 +425,6 @@ const settlements: SeedSettlement[] = [
     paymentMethods: ["Check", "Electronic payment"],
     sourceUrls: ["https://www.eduloanservicingsettlement.com", "https://www.kroll.com/eduloan"],
     sourceConfidenceScore: 81,
-    verified: true,
-    published: true,
     lastVerifiedAt: d("2026-05-11"),
   },
   {
@@ -481,8 +454,6 @@ const settlements: SeedSettlement[] = [
     paymentMethods: ["Check", "Digital payment"],
     sourceUrls: ["https://www.vitaboostsettlement.com", "https://www.abdata.com/vitaboost"],
     sourceConfidenceScore: 79,
-    verified: true,
-    published: true,
     lastVerifiedAt: d("2026-05-10"),
   },
   {
@@ -511,8 +482,6 @@ const settlements: SeedSettlement[] = [
     paymentMethods: ["Check", "PayPal"],
     sourceUrls: ["https://www.ftc.gov/enforcement/refunds/quickfix-refunds"],
     sourceConfidenceScore: 92,
-    verified: true,
-    published: true,
     lastVerifiedAt: d("2026-05-23"),
   },
 ];
@@ -554,19 +523,31 @@ async function main() {
   await prisma.settlement.deleteMany({});
   await prisma.companyAlias.deleteMany({});
 
+  // These demo settlements are TEST DATA. They are imported as is_test_data=true and
+  // are hidden from production listings (visible in dev only with
+  // NEXT_PUBLIC_SHOW_TEST_DATA=true). Real public data comes from the verified seed
+  // file + the ingestion pipeline. See plan Phase 11/14.
   for (const s of settlements) {
-    // Compute anti-scam flags from the same logic the admin dashboard uses.
     const scamFlags = scanSettlement({
       officialWebsiteUrl: s.officialWebsiteUrl ?? null,
       claimFormUrl: s.claimFormUrl ?? null,
       sourceUrls: s.sourceUrls as string[],
       eligibilitySummary: s.eligibilitySummary ?? null,
       eligibilityFullText: s.eligibilityFullText ?? null,
-      verified: s.verified ?? false,
+      verificationStatus: "test_data",
       sourceConfidenceScore: (s.sourceConfidenceScore as number) ?? 0,
       administrator: s.administrator ?? null,
     });
-    await prisma.settlement.create({ data: { ...s, scamFlags } });
+    await prisma.settlement.create({
+      data: {
+        ...s,
+        slug: makeSlug(s.title),
+        scamFlags,
+        verificationStatus: "test_data",
+        isTestData: true,
+        isPublic: false,
+      },
+    });
   }
 
   await prisma.companyAlias.createMany({ data: aliases });

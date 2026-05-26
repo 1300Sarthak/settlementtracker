@@ -17,7 +17,7 @@ export default async function TrackerPage() {
     }),
     prisma.reminder.findMany({
       where: { userId: user.id },
-      include: { settlement: { select: { title: true } } },
+      include: { settlement: { select: { title: true, slug: true } } },
       orderBy: { reminderDate: "asc" },
     }),
   ]);
@@ -58,6 +58,7 @@ export default async function TrackerPage() {
                   key={m.id}
                   match={{
                     settlementId: m.settlementId,
+                    slug: m.settlement.slug,
                     title: m.settlement.title,
                     defendant: m.settlement.defendantCompany,
                     userStatus: m.userStatus,
@@ -86,7 +87,7 @@ export default async function TrackerPage() {
                 key={r.id}
                 className="flex items-center justify-between rounded-md border border-border bg-card px-4 py-2 text-sm"
               >
-                <Link href={`/settlements/${r.settlementId}`} className="hover:underline">
+                <Link href={`/settlements/${r.settlement.slug}`} className="hover:underline">
                   {r.settlement.title}
                 </Link>
                 <span className="text-muted-foreground">

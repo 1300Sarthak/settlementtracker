@@ -46,14 +46,74 @@ enum UserStatus {
   ignored
 }
 
+// Where a listing stands in the verify/review lifecycle. A listing is only public
+// when `verified`. `secondary_only` = found but no OFFICIAL source confirmed.
+enum VerificationStatus {
+  verified
+  needs_review
+  secondary_only
+  rejected
+  test_data
+}
+
+// Classifies a source URL. `official_*`/`admin_page`/`government`/`court` are
+// trustworthy for claim links; `discovery`/`news`/`unknown` are NOT official.
+enum SourceType {
+  official_site
+  claim_form
+  long_notice
+  admin_page
+  government
+  court
+  discovery
+  news
+  unknown
+}
+
+enum LinkStatus {
+  ok
+  broken
+  redirected
+  suspicious
+  unknown
+}
+
+enum JobType {
+  discovery
+  fetch
+  extract
+  verify
+  reverify
+  import
+  paste_html
+}
+
+enum JobStatus {
+  queued
+  running
+  succeeded
+  failed
+  needs_review
+}
+
+enum ReviewDecision {
+  publish
+  reject
+  needs_more_sources
+  edit
+}
+
 model Settlement {
   id                   String           @id @default(cuid())
+  slug                 String           @unique
   title                String
   defendantCompany     String
   brands               String[]
   category             String
   officialWebsiteUrl   String?
   claimFormUrl         String?
+  longFormNoticeUrl    String?
+  courtDocumentsUrl    String?
   administrator        String?
   court                String?
   caseName             String?
@@ -77,22 +137,37 @@ model Settlement {
   requiredDocuments    String[]
   paymentMethods       String[]
   sourceUrls           String[]
-  sourceConfidenceScore Int             @default(0) // 0-100
-  verified             Boolean          @default(false) // confirmed against an official/admin/gov source
-  published            Boolean          @default(false) // admin-approved; visible in public lists
+  sourceConfidenceScore Int                @default(0) // 0-100, see lib/ingestion/scoring.ts
+  // Lifecycle: public ONLY when verificationStatus=verified && isPublic && !isTestData
+  // && officialWebsiteUrl != null && lastVerifiedAt != null (see lib/ingestion/integrity.ts).
+  verificationStatus   VerificationStatus @default(needs_review)
+  isPublic             Boolean            @default(false)
+  isTestData           Boolean            @default(false)
   scamFlags            String[] // anti-scam flags, see lib/antiScam.ts
+  rejectionReason      String?
+  adminNotes           String?
+  verificationNotes    String?
   lastVerifiedAt       DateTime?
-  createdAt            DateTime         @default(now())
-  updatedAt            DateTime         @updatedAt
+  lastScrapedAt        DateTime?
+  publishedAt          DateTime?
+  nextReverifyAt       DateTime?
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
 
   matches   EligibilityMatch[]
   reminders Reminder[]
   snapshots SourceSnapshot[]
+  sources   SettlementSource[]
+  reviews   AdminReview[]
+  linkChecks LinkCheck[]
 
   @@index([status])
   @@index([proofRequired])
   @@index([claimDeadline])
   @@index([category])
+  @@index([verificationStatus])
+  @@index([isPublic])
+  @@index([nextReverifyAt])
 }
 
 model CompanyAlias {
@@ -183,4 +258,93 @@ model SourceSnapshot {
   fetchedAt    DateTime @default(now())
 
   settlement Settlement? @relation(fields: [settlementId], references: [id], onDelete: SetNull)
+}
+
+// A fetched source for a settlement, with fetch metadata + extracted evidence.
+// `isOfficial` gates whether this source can back a public claim link.
+model SettlementSource {
+  id                   String     @id @default(cuid())
+  settlementId         String
+  url                  String
+  sourceType           SourceType @default(unknown)
+  sourceName           String?
+  fetchedAt            DateTime?
+  httpStatus           Int?
+  finalUrlAfterRedirect String?
+  contentHash          String? // sha256 of fetched body; detects source changes
+  rawHtmlSnapshotPath  String? // data/snapshots/<hash>.html
+  extractedText        String?
+  evidenceJson         Json? // per-field source-evidence quotes
+  isOfficial           Boolean    @default(false)
+  linkStatus           LinkStatus @default(unknown)
+  createdAt            DateTime   @default(now())
+
+  settlement     Settlement     @relation(fields: [settlementId], references: [id], onDelete: Cascade)
+  extractionRuns ExtractionRun[]
+
+  @@index([settlementId])
+  @@index([contentHash])
+}
+
+// One unit of ingestion work. Simple in-process queue (no external broker).
+model IngestionJob {
+  id           String    @id @default(cuid())
+  jobType      JobType
+  inputUrl     String?
+  inputPayload Json?
+  status       JobStatus @default(queued)
+  errorMessage String?
+  outputPayload Json?
+  createdAt    DateTime  @default(now())
+  startedAt    DateTime?
+  finishedAt   DateTime?
+
+  @@index([status])
+  @@index([jobType])
+}
+
+// One LLM (or heuristic) extraction attempt against a source.
+model ExtractionRun {
+  id                 String   @id @default(cuid())
+  settlementSourceId String?
+  modelName          String // e.g. "claude-sonnet-4-6" or "heuristic"
+  promptVersion      String
+  extractedJson      Json?
+  validationErrors   Json?
+  confidenceScore    Int      @default(0)
+  createdAt          DateTime @default(now())
+
+  source SettlementSource? @relation(fields: [settlementSourceId], references: [id], onDelete: SetNull)
+
+  @@index([settlementSourceId])
+}
+
+// Admin decision on a listing in the review queue. reviewerId is the local user in MVP.
+model AdminReview {
+  id           String         @id @default(cuid())
+  settlementId String
+  reviewerId   String?
+  decision     ReviewDecision
+  notes        String?
+  createdAt    DateTime       @default(now())
+
+  settlement Settlement @relation(fields: [settlementId], references: [id], onDelete: Cascade)
+
+  @@index([settlementId])
+}
+
+// A point-in-time link reachability check for a settlement URL.
+model LinkCheck {
+  id           String   @id @default(cuid())
+  settlementId String
+  url          String
+  checkedAt    DateTime @default(now())
+  statusCode   Int?
+  ok           Boolean  @default(false)
+  finalUrl     String?
+  errorMessage String?
+
+  settlement Settlement @relation(fields: [settlementId], references: [id], onDelete: Cascade)
+
+  @@index([settlementId])
 }

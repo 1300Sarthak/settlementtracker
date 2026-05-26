@@ -1,7 +1,8 @@
 import { Badge } from "@/components/ui/badge";
 import { formatUsd } from "@/lib/utils";
 import { daysUntil } from "@/lib/dates";
-import type { ProofRequired } from "@/lib/types";
+import { listingLabel } from "@/lib/ingestion/integrity";
+import type { ProofRequired, SettlementStatus, VerificationStatus } from "@/lib/types";
 import { ShieldCheck, ShieldAlert, CalendarClock, BadgeCheck, AlertTriangle } from "lucide-react";
 
 export function DeadlineBadge({ deadline }: { deadline: string | null }) {
@@ -59,14 +60,24 @@ export function ConfidenceBadge({ score }: { score: number | undefined }) {
   return <Badge tone={tone}>Confidence {s}/100</Badge>;
 }
 
-export function VerifiedSourceLabel({ verified }: { verified: boolean | undefined }) {
-  return verified ? (
-    <Badge tone="success">
-      <BadgeCheck className="h-3 w-3" /> Official source verified
-    </Badge>
-  ) : (
-    <Badge tone="warning">
-      <AlertTriangle className="h-3 w-3" /> Unverified — needs review
+/** Verification/lifecycle label driven by the integrity rules (verified / needs
+ *  review / secondary source only / expired / test data). */
+export function VerificationBadge({
+  verificationStatus,
+  status,
+  claimDeadline,
+  isTestData,
+}: {
+  verificationStatus: VerificationStatus;
+  status: SettlementStatus;
+  claimDeadline: string | null;
+  isTestData: boolean;
+}) {
+  const meta = listingLabel({ verificationStatus, status, claimDeadline, isTestData });
+  const Icon = meta.label === "verified_official_source" ? BadgeCheck : AlertTriangle;
+  return (
+    <Badge tone={meta.tone}>
+      <Icon className="h-3 w-3" /> {meta.text}
     </Badge>
   );
 }

@@ -5,19 +5,30 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import type { VerificationStatus } from "@/lib/types";
+
+const STATUS_TONE: Record<VerificationStatus, "success" | "warning" | "neutral" | "danger" | "info"> = {
+  verified: "success",
+  needs_review: "warning",
+  secondary_only: "warning",
+  rejected: "danger",
+  test_data: "info",
+};
 
 export function AdminRow({
   s,
 }: {
   s: {
     id: string;
+    slug: string;
     title: string;
     administrator: string | null;
     sourceUrls: string[];
     lastVerifiedAt: string | null;
     sourceConfidenceScore: number;
-    verified: boolean;
-    published: boolean;
+    verificationStatus: VerificationStatus;
+    isPublic: boolean;
+    isTestData: boolean;
     scamFlags: string[];
     missingFields: string[];
     duplicate: boolean;
@@ -25,14 +36,20 @@ export function AdminRow({
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  async function patch(data: { published?: boolean; verified?: boolean }) {
+  async function act(path: string, body?: unknown) {
     setBusy(true);
-    await fetch(`/api/admin/settlements/${s.id}`, {
-      method: "PATCH",
+    setError(null);
+    const res = await fetch(path, {
+      method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data),
+      body: body ? JSON.stringify(body) : undefined,
     });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      setError(data.error ?? "Action failed");
+    }
     setBusy(false);
     router.refresh();
   }
@@ -40,13 +57,14 @@ export function AdminRow({
   return (
     <tr className="border-b border-border align-top">
       <td className="py-3 pr-4">
-        <Link href={`/settlements/${s.id}`} className="font-medium hover:underline">
+        <Link href={`/settlements/${s.slug}`} className="font-medium hover:underline">
           {s.title}
         </Link>
         <div className="text-xs text-muted-foreground">{s.administrator ?? "No administrator"}</div>
         <div className="mt-1 break-all text-xs text-muted-foreground">
           {s.sourceUrls.join(" · ") || "No sources"}
         </div>
+        {error && <div className="mt-1 text-xs text-danger">{error}</div>}
       </td>
       <td className="py-3 pr-4 text-xs text-muted-foreground">
         {s.lastVerifiedAt ? s.lastVerifiedAt.slice(0, 10) : "never"}
@@ -72,17 +90,27 @@ export function AdminRow({
       </td>
       <td className="py-3 pr-4">
         <div className="flex flex-col gap-1">
-          <Badge tone={s.verified ? "success" : "neutral"}>{s.verified ? "verified" : "unverified"}</Badge>
-          <Badge tone={s.published ? "info" : "neutral"}>{s.published ? "published" : "draft"}</Badge>
+          <Badge tone={STATUS_TONE[s.verificationStatus]}>{s.verificationStatus.replace(/_/g, " ")}</Badge>
+          <Badge tone={s.isPublic ? "info" : "neutral"}>{s.isPublic ? "public" : "hidden"}</Badge>
+          {s.isTestData && <Badge tone="info">test data</Badge>}
         </div>
       </td>
       <td className="py-3">
         <div className="flex flex-col gap-1">
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => patch({ verified: !s.verified })}>
-            {s.verified ? "Unverify" : "Verify"}
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => act(`/api/admin/verify`, { id: s.id })}>
+            Verify
           </Button>
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => patch({ published: !s.published })}>
-            {s.published ? "Unpublish" : "Publish"}
+          {s.isPublic ? (
+            <Button size="sm" variant="outline" disabled={busy} onClick={() => act(`/api/admin/reject/${s.id}`, { reason: "unpublished by admin" })}>
+              Unpublish
+            </Button>
+          ) : (
+            <Button size="sm" disabled={busy} onClick={() => act(`/api/admin/publish/${s.id}`)}>
+              Publish
+            </Button>
+          )}
+          <Button size="sm" variant="ghost" disabled={busy} onClick={() => act(`/api/admin/reverify/${s.id}`)}>
+            Re-check
           </Button>
         </div>
       </td>

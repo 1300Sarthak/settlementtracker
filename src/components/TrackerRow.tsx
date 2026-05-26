@@ -15,6 +15,7 @@ export function TrackerRow({
 }: {
   match: {
     settlementId: string;
+    slug: string;
     title: string;
     defendant: string;
     userStatus: string;
@@ -47,7 +48,7 @@ export function TrackerRow({
   return (
     <tr className="border-b border-border">
       <td className="py-3 pr-4">
-        <Link href={`/settlements/${match.settlementId}`} className="font-medium hover:underline">
+        <Link href={`/settlements/${match.slug}`} className="font-medium hover:underline">
           {match.title}
         </Link>
         <div className="text-xs text-muted-foreground">{match.defendant}</div>

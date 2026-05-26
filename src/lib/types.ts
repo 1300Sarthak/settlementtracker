@@ -5,6 +5,23 @@
 export type SettlementStatus = "open" | "pending" | "closed" | "paid" | "unknown";
 export type ProofRequired = "yes" | "no" | "optional" | "unknown";
 export type EvidenceSourceType = "upload" | "gmail" | "csv" | "manual";
+export type VerificationStatus =
+  | "verified"
+  | "needs_review"
+  | "secondary_only"
+  | "rejected"
+  | "test_data";
+export type SourceType =
+  | "official_site"
+  | "claim_form"
+  | "long_notice"
+  | "admin_page"
+  | "government"
+  | "court"
+  | "discovery"
+  | "news"
+  | "unknown";
+export type LinkStatus = "ok" | "broken" | "redirected" | "suspicious" | "unknown";
 export type UserStatus =
   | "saved"
   | "filed"
@@ -17,6 +34,7 @@ export type UserStatus =
 /** The subset of Settlement fields the logic layer reads. */
 export interface SettlementLike {
   id?: string;
+  slug?: string;
   title: string;
   defendantCompany: string;
   brands: string[];
@@ -38,7 +56,9 @@ export interface SettlementLike {
   coveredLocations: string[];
   sourceUrls: string[];
   sourceConfidenceScore?: number;
-  verified?: boolean;
+  verificationStatus?: VerificationStatus;
+  isPublic?: boolean;
+  isTestData?: boolean;
   createdAt?: Date | string;
   lastVerifiedAt?: Date | string | null;
 }

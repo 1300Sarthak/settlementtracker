@@ -5,7 +5,7 @@ import {
   DeadlineBadge,
   ProofBadge,
   PayoutBadge,
-  VerifiedSourceLabel,
+  VerificationBadge,
   ScamFlags,
 } from "@/components/badges";
 import { formatDate } from "@/lib/utils";
@@ -18,7 +18,7 @@ export function SettlementCard({ s }: { s: SettlementView }) {
       <CardHeader>
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <Link href={`/settlements/${s.id}`} className="hover:underline">
+            <Link href={`/settlements/${s.slug}`} className="hover:underline">
               <h3 className="text-lg font-semibold leading-tight">{s.title}</h3>
             </Link>
             <p className="text-sm text-muted-foreground">
@@ -32,7 +32,12 @@ export function SettlementCard({ s }: { s: SettlementView }) {
         <div className="flex flex-wrap gap-2">
           <DeadlineBadge deadline={s.claimDeadline} />
           <ProofBadge proofRequired={s.proofRequired} />
-          <VerifiedSourceLabel verified={s.verified} />
+          <VerificationBadge
+            verificationStatus={s.verificationStatus}
+            status={s.status}
+            claimDeadline={s.claimDeadline}
+            isTestData={s.isTestData}
+          />
         </div>
         <ScamFlags flags={s.scamFlags} />
         {s.eligibilitySummary && (
@@ -44,13 +49,13 @@ export function SettlementCard({ s }: { s: SettlementView }) {
         </div>
         <div className="flex flex-wrap gap-2 pt-1">
           <Link
-            href={`/settlements/${s.id}#eligibility`}
+            href={`/settlements/${s.slug}#eligibility`}
             className={buttonVariants({ size: "sm" })}
           >
             Check my eligibility
           </Link>
           <Link
-            href={`/settlements/${s.id}`}
+            href={`/settlements/${s.slug}`}
             className={buttonVariants({ size: "sm", variant: "outline" })}
           >
             View details
